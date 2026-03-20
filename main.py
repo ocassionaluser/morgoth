@@ -93,6 +93,7 @@ class FaceEmbedding:
     face: Face
     face_index: int
     embedding: List[float]
+    image_base64: str
 
 
 @dataclass(frozen=True)
@@ -235,6 +236,10 @@ async def embed_faces(request: EmbedFacesRequest):
         
         embedding = embedding_objs[0]["embedding"] if embedding_objs else []
         
+        # Encode cropped image to base64
+        _, buffer = cv2.imencode('.jpg', cropped_image)
+        image_base64 = base64.b64encode(buffer).decode()
+        
         face_obj = Face(
             box=(
                 Point(float(face["box"][0]), float(face["box"][1])),
@@ -256,7 +261,8 @@ async def embed_faces(request: EmbedFacesRequest):
         results.append(FaceEmbedding(
             face=face_obj,
             face_index=face_idx,
-            embedding=embedding
+            embedding=embedding,
+            image_base64=image_base64
         ))
 
     return EmbedFacesResponse(filename=filename, model_name=request.model_name or "VGGFace2", results=results)
