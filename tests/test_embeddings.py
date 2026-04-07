@@ -19,7 +19,7 @@ response = requests.post(
     json={
         "image": img_base64,
         "filename": image_name,
-        "model_name": "VGGFace2",
+        "model_name": "VGGFace",
         "offset": 0
     },
 )

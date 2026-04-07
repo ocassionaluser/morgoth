@@ -1,5 +1,7 @@
 import base64
 import subprocess
+import tempfile
+import os
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -82,8 +84,8 @@ class EmbedFacesRequest:
     image_path: Optional[str] = None
     # Optional filename for the image
     filename: Optional[str] = None
-    # Embedding model to use (default: VGGFace2)
-    model_name: Optional[str] = "VGGFace2"
+    # Embedding model to use (default: VGGFace)
+    model_name: Optional[str] = "VGGFace"
     # Number of pixels to add to all 4 sides of the cropped image
     offset: Optional[int] = 0
 
@@ -189,6 +191,7 @@ async def find_faces(request: FindFacesRequest):
 @app.post("/embed_faces", response_model=EmbedFacesResponse)
 async def embed_faces(request: EmbedFacesRequest):
     # Lazy load DeepFace to avoid TensorFlow import issues at startup
+    print("Loading DeepFace model... This may take a moment.")
     from deepface import DeepFace
     
     if request.image is None and request.image_path is None:
@@ -228,13 +231,22 @@ async def embed_faces(request: EmbedFacesRequest):
         cropped_image = image[y1:y2, x1:x2]
         
         # Generate embedding using DeepFace
-        embedding_objs = DeepFace.represent(
-            img_path=cropped_image,
-            model_name=request.model_name or "VGGFace2",
-            enforce_detection=False
-        )
+        # Save cropped image to temporary file since DeepFace expects file path
+        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as tmp:
+            cv2.imwrite(tmp.name, cropped_image)
+            tmp_path = tmp.name
         
-        embedding = embedding_objs[0]["embedding"] if embedding_objs else []
+        try:
+            embedding_objs = DeepFace.represent(
+                img_path=tmp_path,
+                model_name=request.model_name or "VGGFace",
+                enforce_detection=False
+            )
+            embedding = embedding_objs[0]["embedding"] if embedding_objs else []
+        finally:
+            # Clean up temporary file
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
         
         # Encode cropped image to base64
         _, buffer = cv2.imencode('.jpg', cropped_image)
@@ -265,4 +277,4 @@ async def embed_faces(request: EmbedFacesRequest):
             image_base64=image_base64
         ))
 
-    return EmbedFacesResponse(filename=filename, model_name=request.model_name or "VGGFace2", results=results)
+    return EmbedFacesResponse(filename=filename, model_name=request.model_name or "VGGFace", results=results)

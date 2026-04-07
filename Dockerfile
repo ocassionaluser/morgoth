@@ -6,6 +6,7 @@ WORKDIR /app
 
 # Copy the requirements file and install dependencies
 COPY requirements.txt .
+RUN pip install --no-cache-dir numpy==1.23.5 tensorflow==2.12.0 keras==2.12.0
 RUN pip install --no-cache-dir -r requirements.txt
 # OpenCV is a bitch, so we're trying with conda
 RUN conda install opencv --yes
