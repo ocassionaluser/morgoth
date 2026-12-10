@@ -1,0 +1,55 @@
+# GPU only (NVIDIA T4). Requires the NVIDIA Container Toolkit on the host.
+#
+#   docker compose up -d morgoth                     # production-like, port 8000
+#   docker compose --profile test up -d morgoth-test # debug hooks for pytest, port 8001
+#   docker compose --profile old up -d morgoth-old   # 0.0.9 side by side, port 8009 (if you have it)
+
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: 1
+            capabilities: [gpu]
+
+x-health: &health
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/ready').status==200 else 1)"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 300s
+
+services:
+  morgoth:
+    image: morgoth:0.0.10
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      WORKERS: "${WORKERS:-1}"
+      REQUEST_TIMEOUT_S: "60"
+      RECYCLE_AFTER: "2000"
+      MAX_PIXELS: "50000000"
+      DETECTOR_DEVICE: "${DETECTOR_DEVICE:-cpu}"
+    <<: [*gpu, *health]
+
+  morgoth-test:
+    profiles: ["test"]
+    image: morgoth:0.0.10
+    ports: ["8001:8000"]
+    environment:
+      WORKERS: "1"
+      QUEUE_SIZE: "1"
+      REQUEST_TIMEOUT_S: "30"
+      QUEUE_WAIT_S: "180"
+      MAX_B64_BYTES: "8388608"
+      DEBUG_ENDPOINTS: "1"
+      LOG_SAMPLE_RATE: "1"
+      DETECTOR_DEVICE: "${DETECTOR_DEVICE:-cpu}"
+    <<: [*gpu, *health]
+
+  morgoth-old:
+    profiles: ["old"]
+    image: "${OLD_IMAGE:-morgoth:0.0.9}"
+    ports: ["8009:8000"]

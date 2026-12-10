@@ -68,3 +68,7 @@ results/
 *.pth
 .env
 .env.local
+.work/
+tests/sample/*.csv
+__pycache__/
+results/

@@ -1,0 +1,11 @@
+.git
+.work
+.vscode
+.idea
+**/__pycache__
+**/*.pyc
+.pytest_cache
+results
+tests/sample/*.csv
+golden_report*.json
+bench_results*.json
